@@ -1,0 +1,288 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>北京行程问询表</title>
+<!--
+  北京行程问询表：没有 AskUserQuestion 问题面板时用（用户 2026-12-02 定）。
+  - 能内嵌显示 HTML 组件的环境：直接显示，提交时若页面里有 sendPrompt() 就把答案发回对话。
+  - 其他环境：让用户用浏览器打开本文件，填完点“开始规划”，复制生成的文字贴回对话。
+  文件故意不带 doctype 和 html、body 标签，内嵌显示和浏览器打开都能用。
+-->
+<style>
+  .bj-form, .bj-form * { box-sizing: border-box; }
+  .bj-form { --ink:#1f1f1d; --muted:#6b6a64; --line:#e4e2da; --card:#fffef8; --accent:#cb4042; --tint:#fbeceb;
+    max-width: 640px; margin: 24px auto; padding: 0 16px; color: var(--ink);
+    font: 15px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif; }
+  .bj-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .bj-head { padding: 16px 18px 4px; }
+  .bj-head h1 { font-size: 18px; font-weight: 600; margin: 0; }
+  .bj-head p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+  .elicit-body { padding: 4px 18px 8px; }
+  .elicit-group { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .elicit-group:last-child { border-bottom: 0; }
+  .elicit-question { display: block; font-weight: 600; margin-bottom: 8px; }
+  .elicit-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .elicit-pill { font: inherit; font-size: 14px; color: var(--ink); background: #fff; border: 1px solid var(--line);
+    border-radius: 999px; padding: 6px 14px; cursor: pointer; text-align: left; }
+  .elicit-pill.card { border-radius: 12px; padding: 10px 14px; min-width: 150px; }
+  .elicit-pill .sub { display: block; font-size: 12px; color: var(--muted); }
+  .elicit-pill[aria-pressed="true"] { border-color: var(--accent); background: var(--tint); }
+  .elicit-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .bj-form input[type=date], .bj-form input[type=text], .bj-form textarea { font: inherit; width: 100%; padding: 8px 10px;
+    border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
+  .bj-form textarea { min-height: 64px; resize: vertical; }
+  .elicit-other, .elicit-pills + .elicit-textarea { margin-top: 8px; }
+  .bj-range { display: flex; align-items: center; gap: 12px; }
+  .bj-range input { flex: 1; accent-color: var(--accent); }
+  .bj-err { font-size: 13px; color: var(--accent); margin-top: 4px; }
+  .elicit-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 18px; border-top: 1px solid var(--line); }
+  .bj-btn { font: inherit; font-size: 14px; border-radius: 8px; padding: 8px 16px; cursor: pointer; border: 1px solid var(--line); background: #fff; color: var(--ink); }
+  .bj-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .bj-out { margin-top: 16px; }
+  .bj-out p { margin: 0 0 8px; font-size: 14px; }
+  .bj-out textarea { min-height: 220px; font-size: 13px; }
+  .bj-out .row { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
+  .bj-out .tip { font-size: 13px; color: var(--muted); }
+  @media (max-width: 520px) { .elicit-pill.card { min-width: 0; flex: 1 1 140px; } }
+</style>
+
+<div class="bj-form">
+<form class="bj-card" novalidate>
+  <div class="bj-head">
+    <h1>北京行程详情</h1>
+    <p>只有日期是必填，其余不填就按默认处理。</p>
+  </div>
+  <div class="elicit-body">
+    <div class="elicit-group">
+      <label class="elicit-question" for="bj-arrive-date">哪天到北京？</label>
+      <input type="date" id="bj-arrive-date" class="elicit-date" data-name="到达日期">
+    </div>
+    <div class="elicit-group">
+      <label class="elicit-question" for="bj-depart-date">哪天离开？</label>
+      <input type="date" id="bj-depart-date" class="elicit-date" data-name="离开日期">
+    </div>
+    <div class="elicit-group">
+      <span class="elicit-question">到达哪个站或机场？</span>
+      <div class="elicit-pills" data-name="到达站点" data-multi="false">
+        <button type="button" class="elicit-pill" data-value="北京南站">北京南站</button>
+        <button type="button" class="elicit-pill" data-value="北京西站">北京西站</button>
+        <button type="button" class="elicit-pill" data-value="首都机场">首都机场</button>
+        <button type="button" class="elicit-pill" data-value="大兴机场">大兴机场</button>
+        <button type="button" class="elicit-pill" data-value="其他" data-other>其他</button>
+      </div>
+      <input type="text" class="elicit-other" data-for="到达站点" placeholder="北京站、北京朝阳站、清河站、自驾" hidden>
+    </div>
+    <div class="elicit-group">
+      <span class="elicit-question">大概什么时候到？</span>
+      <div class="elicit-pills" data-name="到达时间" data-multi="false">
+        <button type="button" class="elicit-pill" data-value="前一天到">前一天到</button>
+        <button type="button" class="elicit-pill" data-value="第一天早上">第一天早上</button>
+        <button type="button" class="elicit-pill" data-value="第一天中午">第一天中午</button>
+        <button type="button" class="elicit-pill" data-value="第一天下午">第一天下午</button>
+        <button type="button" class="elicit-pill" data-value="第一天晚上">第一天晚上</button>
+        <button type="button" class="elicit-pill" data-value="精确时间" data-other>精确时间</button>
+      </div>
+      <input type="text" class="elicit-other" data-for="到达时间" placeholder="06:30" hidden>
+    </div>
+    <div class="elicit-group">
+      <span class="elicit-question">从哪个站或机场离开？</span>
+      <div class="elicit-pills" data-name="离开站点" data-multi="false">
+        <button type="button" class="elicit-pill" data-value="同到达站">同到达站</button>
+        <button type="button" class="elicit-pill" data-value="北京南站">北京南站</button>
+        <button type="button" class="elicit-pill" data-value="北京西站">北京西站</button>
+        <button type="button" class="elicit-pill" data-value="首都机场">首都机场</button>
+        <button type="button" class="elicit-pill" data-value="大兴机场">大兴机场</button>
+        <button type="button" class="elicit-pill" data-value="其他" data-other>其他</button>
+      </div>
+      <input type="text" class="elicit-other" data-for="离开站点" placeholder="北京站、北京朝阳站、清河站" hidden>
+    </div>
+    <div class="elicit-group">
+      <span class="elicit-question">最后一天大概几点走？</span>
+      <div class="elicit-pills" data-name="离开时间" data-multi="false">
+        <button type="button" class="elicit-pill" data-value="最后一天早上">早上</button>
+        <button type="button" class="elicit-pill" data-value="最后一天中午">中午</button>
+        <button type="button" class="elicit-pill" data-value="最后一天下午">下午</button>
+        <button type="button" class="elicit-pill" data-value="最后一天晚上">晚上</button>
+        <button type="button" class="elicit-pill" data-value="精确时间" data-other>精确时间</button>
+      </div>
+      <input type="text" class="elicit-other" data-for="离开时间" placeholder="17:00" hidden>
+    </div>
+    <div class="elicit-group">
+      <label class="elicit-question" for="bj-trains">有车次或航班号吗？从哪个城市出发？</label>
+      <textarea id="bj-trains" class="elicit-textarea" data-name="车次与出发地" placeholder="上海出发，去程 G105，返程 G26"></textarea>
+    </div>
+    <div class="elicit-group">
+      <label class="elicit-question" for="bj-adults">一共几位成年人？</label>
+      <div class="bj-range"><input type="range" id="bj-adults" data-name="成人人数" min="1" max="8" step="1" value="2"><output for="bj-adults">2 位</output></div>
+    </div>
+    <div class="elicit-group">
+      <span class="elicit-question">有老人或孩子同行吗？</span>
+      <div class="elicit-pills" data-name="同行人" data-multi="false">
+        <button type="button" class="elicit-pill card" data-value="只有成年人">只有成年人<span class="sub">按正常体力排</span></button>
+        <button type="button" class="elicit-pill card" data-value="有老人">有老人<span class="sub">65 岁以上或腿脚不便</span></button>
+        <button type="button" class="elicit-pill card" data-value="有儿童">有儿童<span class="sub">12 岁以下</span></button>
+        <button type="button" class="elicit-pill card" data-value="老人和儿童都有">老人和儿童都有<span class="sub">按两者中更弱的排</span></button>
+      </div>
+      <textarea class="elicit-textarea" data-name="老人儿童说明" placeholder="2 位老人，能走 1 小时；1 个孩子 7 岁"></textarea>
+    </div>
+    <div class="elicit-group">
+      <span class="elicit-question">想按什么节奏玩？</span>
+      <div class="elicit-pills" data-name="节奏" data-multi="false">
+        <button type="button" class="elicit-pill card" data-value="特种兵">特种兵<span class="sub">一天 5 到 7 个点</span></button>
+        <button type="button" class="elicit-pill card" data-value="正常">正常<span class="sub">一天 3 到 4 个点</span></button>
+        <button type="button" class="elicit-pill card" data-value="慢游">慢游<span class="sub">一天 2 到 3 个点</span></button>
+      </div>
+    </div>
+    <div class="elicit-group">
+      <span class="elicit-question">市内更想怎么出行？</span>
+      <div class="elicit-pills" data-name="交通" data-multi="false">
+        <button type="button" class="elicit-pill card" data-value="混合">混合<span class="sub">短途地铁，远途打车</span></button>
+        <button type="button" class="elicit-pill card" data-value="地铁公交为主">地铁公交为主<span class="sub">省钱准时，多走路</span></button>
+        <button type="button" class="elicit-pill card" data-value="打车为主">打车为主<span class="sub">省力，接受堵车</span></button>
+      </div>
+    </div>
+    <div class="elicit-group">
+      <span class="elicit-question">酒店想住什么档次？已经订好的话写在哪</span>
+      <div class="elicit-pills" data-name="酒店" data-multi="false">
+        <button type="button" class="elicit-pill" data-value="舒适">舒适</button>
+        <button type="button" class="elicit-pill" data-value="豪华">豪华</button>
+        <button type="button" class="elicit-pill" data-value="经济">经济</button>
+        <button type="button" class="elicit-pill" data-value="已订好" data-other>已订好</button>
+      </div>
+      <input type="text" class="elicit-other" data-for="酒店" placeholder="平安里、前门大街附近" hidden>
+    </div>
+    <div class="elicit-group">
+      <label class="elicit-question" for="bj-must">有哪些必去的？已经约到的票也写上日期和时段</label>
+      <textarea id="bj-must" class="elicit-textarea" data-name="必去" placeholder="故宫（已约 12 月 6 日上午）、长城"></textarea>
+    </div>
+    <div class="elicit-group">
+      <label class="elicit-question" for="bj-exclude">有哪些不想去或去过的？</label>
+      <textarea id="bj-exclude" class="elicit-textarea" data-name="排除" placeholder="天安门广场、王府井"></textarea>
+    </div>
+    <div class="elicit-group">
+      <span class="elicit-question">对哪些更感兴趣？可多选，也可不选</span>
+      <div class="elicit-pills" data-name="兴趣" data-multi="true">
+        <button type="button" class="elicit-pill" data-value="历史古建">历史古建</button>
+        <button type="button" class="elicit-pill" data-value="博物馆">博物馆</button>
+        <button type="button" class="elicit-pill" data-value="胡同市井">胡同市井</button>
+        <button type="button" class="elicit-pill" data-value="园林自然">园林自然</button>
+        <button type="button" class="elicit-pill" data-value="现代地标夜景">现代地标夜景</button>
+        <button type="button" class="elicit-pill" data-value="亲子游乐">亲子游乐</button>
+        <button type="button" class="elicit-pill" data-value="购物">购物</button>
+      </div>
+    </div>
+    <div class="elicit-group">
+      <label class="elicit-question" for="bj-notes">还有别的要我知道的吗？</label>
+      <textarea id="bj-notes" class="elicit-textarea" data-name="补充" placeholder="外籍、坐轮椅、想看升旗、预算有限"></textarea>
+    </div>
+  </div>
+  <div class="elicit-footer">
+    <button type="button" class="bj-btn elicit-skip">跳过，用聊天回答</button>
+    <button type="button" class="bj-btn primary elicit-submit">开始规划</button>
+  </div>
+</form>
+
+<div class="bj-out" hidden>
+  <p>把下面这段文字复制，粘贴回和 AI 的对话里发送，它会直接开始规划。</p>
+  <textarea readonly></textarea>
+  <div class="row"><button type="button" class="bj-btn primary bj-copy">复制</button><span class="tip"></span></div>
+</div>
+</div>
+
+<script>
+(function () {
+  const root = document.querySelector('.bj-form');
+  const form = root.querySelector('form');
+  const out = root.querySelector('.bj-out');
+  const canSend = typeof window.sendPrompt === 'function';
+  let sent = false;
+  const clean = s => (s || '').trim();
+
+  // 选项：单选再点一次取消，多选逐个切换；选中带“其他”的选项时显示文本框
+  form.querySelectorAll('.elicit-pills').forEach(group => {
+    const multi = group.dataset.multi === 'true';
+    const other = form.querySelector('.elicit-other[data-for="' + group.dataset.name + '"]');
+    group.querySelectorAll('.elicit-pill').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    group.addEventListener('click', e => {
+      const b = e.target.closest('.elicit-pill');
+      if (!b) return;
+      const on = b.getAttribute('aria-pressed') === 'true';
+      if (!multi) group.querySelectorAll('.elicit-pill').forEach(x => x.setAttribute('aria-pressed', 'false'));
+      b.setAttribute('aria-pressed', String(!on));
+      if (other) {
+        const show = !!group.querySelector('.elicit-pill[data-other][aria-pressed="true"]');
+        other.hidden = !show;
+        if (show) other.focus();
+      }
+    });
+  });
+  const range = form.querySelector('input[type=range]');
+  const rangeOut = form.querySelector('output');
+  range.addEventListener('input', () => { rangeOut.textContent = range.value + ' 位'; });
+
+  function collect() {
+    const lines = [];
+    form.querySelectorAll('[data-name]').forEach(el => {
+      if (el.classList.contains('elicit-other')) return;
+      const name = el.dataset.name;
+      let val = '';
+      if (el.classList.contains('elicit-pills')) {
+        const other = form.querySelector('.elicit-other[data-for="' + name + '"]');
+        val = [...el.querySelectorAll('.elicit-pill[aria-pressed="true"]')].map(b => {
+          if (!b.hasAttribute('data-other')) return b.dataset.value;
+          const t = clean(other && other.value);
+          if (!t) return b.dataset.value;
+          return ['其他', '精确时间'].includes(b.dataset.value) ? t : b.dataset.value + '：' + t;
+        }).join('、');
+      } else if (el.type === 'range') {
+        val = el.value + ' 位';
+      } else {
+        val = clean(el.value);
+      }
+      if (val) lines.push(name + '：' + val);
+    });
+    return lines;
+  }
+  function showErr(input, msg) {
+    let e = input.parentElement.querySelector('.bj-err');
+    if (!e) { e = document.createElement('div'); e.className = 'bj-err'; input.insertAdjacentElement('afterend', e); }
+    e.textContent = msg;
+  }
+  function clearErr(input) { const e = input.parentElement.querySelector('.bj-err'); if (e) e.remove(); }
+  form.querySelectorAll('.elicit-date').forEach(i => i.addEventListener('input', () => clearErr(i)));
+
+  function deliver(text, btn, doneLabel) {
+    if (canSend) { window.sendPrompt(text); btn.textContent = doneLabel; return; }
+    // 没有 sendPrompt：在页面上给出文字，让用户复制贴回对话
+    out.hidden = false;
+    out.querySelector('textarea').value = text;
+    btn.textContent = '已生成，复制下方文字';
+    out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  root.querySelector('.bj-copy').addEventListener('click', () => {
+    const ta = out.querySelector('textarea'), tip = out.querySelector('.tip');
+    const ok = () => { tip.textContent = '已复制，去对话里粘贴发送'; };
+    const fallback = () => { ta.select(); try { document.execCommand('copy'); ok(); } catch (e) { tip.textContent = '请手动全选复制'; } };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(ok, fallback);
+    else fallback();
+  });
+
+  form.querySelector('.elicit-skip').addEventListener('click', e => {
+    if (sent) return;
+    sent = true;
+    if (canSend) { window.sendPrompt('跳过问询表，我用聊天回答北京行程的问题。'); e.target.textContent = '已跳过'; }
+    else { e.target.textContent = '已跳过，回到对话里直接回答即可'; }
+  });
+  form.querySelector('.elicit-submit').addEventListener('click', e => {
+    if (sent && canSend) return;
+    const a = form.querySelector('[data-name="到达日期"]');
+    const d = form.querySelector('[data-name="离开日期"]');
+    let ok = true;
+    if (!a.value) { showErr(a, '先选到达日期'); ok = false; }
+    if (!d.value) { showErr(d, '先选离开日期'); ok = false; }
+    if (ok && d.value < a.value) { showErr(d, '离开日期不能早于到达日期'); ok = false; }
+    if (!ok) return;
+    sent = true;
+    deliver('北京行程详情（来自问询表，请直接开始规划）\n' + collect().join('\n'), e.target, '已提交，正在规划');
+  });
+})();
+</script>
